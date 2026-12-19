@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ตังตัง ♥ NPC — Sound Studio</title>
+
+  <!-- Google Fonts: Prompt (น่ารัก อ่านง่าย รองรับภาษาไทยสมบูรณ์) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Prompt', 'sans-serif'],
+          },
+          colors: {
+            pastel: {
+              pink: '#FFE4EE',
+              pinkDeep: '#FF8FB8',
+              pinkText: '#D64D82',
+              sky: '#E0F2FE',
+              skyDeep: '#6CC4FF',
+              cream: '#FFFDF7',
+              lavender: '#F3E8FF',
+              mint: '#DCFCE7',
+            }
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(255, 143, 184, 0.25), 0 4px 12px -4px rgba(108, 196, 255, 0.2)',
+            card: '0 8px 24px -6px rgba(148, 163, 184, 0.16)',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- lamejs สำหรับเข้ารหัสไฟล์ MP3 ฝั่งเบราว์เซอร์ -->
+  <script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background: linear-gradient(160deg, #FFF5F8 0%, #FFFDF7 45%, #EEF8FF 100%);
+      min-height: 100vh;
+      color: #334155;
+      overflow-x: hidden;
+    }
+
+    /* ตกแต่งแถบเลื่อน (Range Slider) ธีมพาสเทล */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #FFD6E5 0%, #BAE6FD 100%);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #FF7BAC;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(255, 123, 172, 0.45);
+      margin-top: -6px;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"]::-moz-range-track {
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #FFD6E5 0%, #BAE6FD 100%);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #FF7BAC;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(255, 123, 172, 0.45);
+    }
+
+    /* พื้นหลังก้อนเมฆลอยเบาๆ */
+    .cloud-bg {
+      position: fixed;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.55;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    .animate-float {
+      animation: floatSlow 6s ease-in-out infinite;
+    }
+
+    /* ป้องกันการเลือกข้อความตอนลาก Handle บนมือถือ */
+    .no-select {
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="relative antialiased selection:bg-pink-200 selection:text-pink-900">
+
+  <!-- ของตกแต่งก้อนเมฆพาสเทลด้านหลัง -->
+  <svg class="cloud-bg top-6 left-4 w-36 text-white animate-float" viewBox="0 0 200 120" fill="currentColor" aria-hidden="true">
+    <path d="M50,95 C25,95 10,80 10,60 C10,43 23,30 40,28 C46,12 64,5 84,10 C98,2 122,4 134,18 C156,18 175,35 175,58 C175,79 158,95 136,95 Z"/>
+  </svg>
+  <svg class="cloud-bg top-20 right-6 w-44 text-sky-100 animate-float" style="animation-delay: 2s;" viewBox="0 0 200 120" fill="currentColor" aria-hidden="true">
+    <path d="M50,95 C25,95 10,80 10,60 C10,43 23,30 40,28 C46,12 64,5 84,10 C98,2 122,4 134,18 C156,18 175,35 175,58 C175,79 158,95 136,95 Z"/>
+  </svg>
+
+  <!-- Toast แจ้งเตือนมุมขวาบน (แทน alert()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- คอนเทนเนอร์หลัก -->
+  <div class="relative z-10 max-w-4xl mx-auto px-4 py-6 sm:py-10 space-y-6">
+
+    <!-- ส่วนหัว (Header) -->
+    <header class="text-center space-y-2">
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 border border-pink-100 shadow-sm text-xs sm:text-sm text-pink-500 font-medium">
+        <span>☁️</span>
+        <span>DY-SV17F Audio Helper • ใช้งานฟรีในเบราว์เซอร์</span>
+      </div>
+      <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-slate-800 flex items-center justify-center gap-2 flex-wrap">
+        <span>ตังตัง</span>
+        <span class="text-pink-400 inline-block transform hover:scale-125 transition">♥</span>
+        <span>NPC</span>
+        <span class="text-sky-500 font-semibold">— Sound Studio</span>
+      </h1>
+      <p class="text-sm sm:text-base text-slate-500 max-w-xl mx-auto">
+        ตัดต่อเพลง ปรับเสียงดังพอดี และแปลงไฟล์ลงบอร์ดเสียงได้ง่ายๆ ในหน้าเดียว รองรับทั้งไฟล์เสียงและวิดีโอ
+      </p>
+    </header>
+
+    <!-- 1. การ์ดนำเข้าไฟล์ (Import Zone) -->
+    <section class="bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-soft border border-white">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-base sm:text-lg font-semibold text-slate-700 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-pink-100 text-pink-500 flex items-center justify-center text-sm font-bold">1</span>
+          เลือกไฟล์เสียงหรือวิดีโอ
+        </h2>
+        <span id="fileBadge" class="hidden text-xs px-3 py-1 rounded-full bg-sky-50 text-sky-600 font-medium border border-sky-100"></span>
+      </div>
+
+      <!-- พื้นที่ Drag & Drop -->
+      <label id="dropZone" for="fileInput" class="group relative flex flex-col items-center justify-center w-full p-6 sm:p-8 rounded-2xl border-2 border-dashed border-pink-200 bg-gradient-to-b from-pink-50/50 to-sky-50/40 hover:border-pink-400 hover:bg-pink-50/70 transition cursor-pointer text-center">
+        <input id="fileInput" type="file" accept="audio/*,video/*,.mp3,.wav,.m4a,.ogg,.mp4,.mov,.webm" class="hidden" />
+        <div class="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center text-3xl mb-3 group-hover:scale-105 transition">
+          🎵
+        </div>
+        <p class="text-sm sm:text-base font-medium text-slate-700">
+          ลากไฟล์มาวางที่นี่ หรือ <span class="text-pink-500 underline decoration-pink-300">กดเพื่อเลือกไฟล์</span>
+        </p>
+        <p class="text-xs text-slate-400 mt-1">
+          รองรับ MP3, WAV, M4A, OGG และวิดีโอ MP4, MOV, WebM (แกะเสียงให้อัตโนมัติ)
+        </p>
+
+        <!-- สถานะกำลังโหลด -->
+        <div id="loadingOverlay" class="hidden absolute inset-0 rounded-2xl bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center gap-2">
+          <div class="w-8 h-8 border-4 border-pink-200 border-t-pink-500 rounded-full animate-spin"></div>
+          <p class="text-sm font-medium text-pink-600">กำลังแกะเสียงและวาดคลื่นเสียง...</p>
+        </div>
+      </label>
+
+      <!-- ข้อมูลไฟล์ที่โหลดแล้ว -->
+      <div id="fileInfoBar" class="hidden mt-4 flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-100 text-xs sm:text-sm">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-lg">🎧</span>
+          <span id="fileNameDisplay" class="font-medium text-slate-700 truncate max-w-[200px] sm:max-w-sm">-</span>
+        </div>
+        <div class="flex items-center gap-3 text-slate-500">
+          <span>ความยาวเดิม: <strong id="origDurationDisplay" class="text-slate-700">0.00 วิ</strong></span>
+          <span class="hidden sm:inline">•</span>
+          <span id="origMetaDisplay" class="hidden sm:inline">-</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- พื้นที่ทำงานหลัก (แสดงเมื่อโหลดไฟล์แล้ว) -->
+    <div id="editorSection" class="hidden space-y-6">
+
+      <!-- 2. กราฟคลื่นเสียงและตัดต่อ (Waveform & Trim) -->
+      <section class="bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-soft border border-white space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-semibold text-slate-700 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center text-sm font-bold">2</span>
+            เลือกท่อนที่ต้องการ (Trim)
+          </h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- แสดงเวลาที่กำลังเล่นแบบเรียลไทม์ -->
+            <div class="text-xs sm:text-sm bg-sky-50 text-sky-700 px-3 py-1 rounded-full font-medium border border-sky-100 flex items-center gap-1.5">
+              <span id="playStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+              <span>เวลา: <strong id="currentTimeDisplay" class="tabular-nums">0.00</strong> / <span id="totalTimeDisplay" class="tabular-nums">0.00</span> วิ</span>
+            </div>
+            <div class="text-xs sm:text-sm bg-pink-50 text-pink-600 px-3 py-1 rounded-full font-medium">
+              ความยาวที่เลือก: <span id="selectedDurationDisplay" class="tabular-nums">0.00</span> วิ
+            </div>
+          </div>
+        </div>
+
+        <!-- กล่อง Canvas กราฟคลื่นเสียง -->
+        <div id="waveformContainer" class="relative w-full h-36 sm:h-44 rounded-2xl bg-slate-50 border border-sky-100 overflow-hidden no-select cursor-pointer">
+          <canvas id="waveformCanvas" class="w-full h-full block"></canvas>
+          <!-- ป้ายบอกวิธีลาก -->
+          <div class="absolute bottom-2 left-3 pointer-events-none text-[11px] text-slate-500 bg-white/80 px-2.5 py-0.5 rounded-full shadow-sm">
+            คลิกบนกราฟเพื่อย้ายเส้นฟ้า • ลากแถบชมพู/ฟ้าเพื่อตัดท่อน (ดูดติดเส้น Pause อัตโนมัติ)
+          </div>
+        </div>
+
+        <!-- ปุ่มควบคุมการเล่น & ปุ่มลัดตั้งจุดตัดตรงที่ Pause -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+          <!-- ปุ่ม Play/Pause และ Stop -->
+          <div class="sm:col-span-5 flex items-center gap-2">
+            <button id="playPauseBtn" type="button" class="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-pink-400 to-rose-400 hover:from-pink-500 hover:to-rose-500 text-white font-semibold shadow-md active:scale-95 transition">
+              <span id="playIcon">▶</span>
+              <span id="playLabel">เล่น</span>
+            </button>
+            <button id="stopBtn" type="button" title="หยุดและกลับไปจุดเริ่ม" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold active:scale-95 transition">
+              ⏹
+            </button>
+            <button id="resetTrimBtn" type="button" title="รีเซ็ตช่วงตัดทั้งหมด" class="px-3.5 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-medium active:scale-95 transition">
+              ↺
+            </button>
+          </div>
+
+          <!-- ปุ่มลัดตั้งจุดเริ่ม / จุดจบ ตรงตำแหน่งเส้นฟ้า (Pause) -->
+          <div class="sm:col-span-7 grid grid-cols-2 gap-2.5">
+            <button id="snapStartBtn" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-pink-50 hover:bg-pink-100 text-pink-600 border border-pink-200 text-xs sm:text-sm font-semibold active:scale-95 transition">
+              <span>📍</span>
+              <span>ตั้งจุดเริ่มตรงนี้</span>
+            </button>
+            <button id="snapEndBtn" type="button" class="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-sky-200 text-xs sm:text-sm font-semibold active:scale-95 transition">
+              <span>🏁</span>
+              <span>ตั้งจุดจบตรงนี้</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ช่องกรอกเวลา Start / End แบบละเอียด -->
+        <div class="grid grid-cols-2 gap-3 pt-1">
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-pink-50/60 border border-pink-100">
+            <label for="startTimeInput" class="text-xs font-medium text-pink-600 whitespace-nowrap">จุดเริ่ม (วิ)</label>
+            <input id="startTimeInput" type="number" step="0.05" min="0" value="0.00" class="w-full text-right bg-transparent font-semibold text-slate-700 focus:outline-none text-sm tabular-nums" />
+          </div>
+          <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-sky-50/70 border border-sky-100">
+            <label for="endTimeInput" class="text-xs font-medium text-sky-600 whitespace-nowrap">จุดจบ (วิ)</label>
+            <input id="endTimeInput" type="number" step="0.05" min="0" value="0.00" class="w-full text-right bg-transparent font-semibold text-slate-700 focus:outline-none text-sm tabular-nums" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. ปรับความดังและแต่งเสียง (Volume & Auto-Normalize) -->
+      <section class="bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-soft border border-white space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base sm:text-lg font-semibold text-slate-700 flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-sm font-bold">3</span>
+            ปรับความดัง & แต่งเสียง
+          </h2>
+          <button id="autoNormalizeBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-400 hover:from-sky-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-medium shadow-sm active:scale-95 transition">
+            <span>✨</span>
+            <span>ปรับเสียงดังพอดีอัตโนมัติ (Auto-Normalize)</span>
+          </button>
+        </div>
+
+        <!-- แถบเลื่อน Volume -->
+        <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-100 space-y-2">
+          <div class="flex items-center justify-between text-sm">
+            <span class="font-medium text-slate-600">ระดับความดัง (Volume)</span>
+            <div class="flex items-center gap-2">
+              <span id="volumePercentDisplay" class="font-bold text-pink-500 text-base">100%</span>
+              <span id="volumeDbDisplay" class="text-xs px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">0.0 dB</span>
+            </div>
+          </div>
+          <input id="volumeSlider" type="range" min="0" max="300" step="1" value="100" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400 px-0.5">
+            <span>0% (เงียบ)</span>
+            <span>100% (เดิม)</span>
+            <span>200%</span>
+            <span>300% (ดังมาก)</span>
+          </div>
+        </div>
+
+        <!-- ตัวเลือกเสริม Fade In / Fade Out และป้องกันเสียงแตก -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label class="inline-flex items-center gap-3 cursor-pointer select-none">
+            <input id="fadeToggle" type="checkbox" checked class="w-5 h-5 rounded-md accent-pink-500 cursor-pointer" />
+            <div>
+              <span class="text-sm font-medium text-slate-700 block">ใส่ Fade In / Fade Out สั้นๆ (0.3 วินาที)</span>
+              <span class="text-xs text-slate-400">ช่วยให้เสียงค่อยๆ ขึ้นและจบแบบนุ่มนวล ไม่กระตุก</span>
+            </div>
+          </label>
+          <span class="text-xs px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-100">
+            🛡️ มีระบบกันเสียงแตก (Soft-clip) อัตโนมัติ
+          </span>
+        </div>
+      </section>
+
+      <!-- 4. ตั้งค่าการ Export และพื้นที่ DY-SV17F -->
+      <section class="bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-soft border border-white space-y-5">
+        <h2 class="text-base sm:text-lg font-semibold text-slate-700 flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center text-sm font-bold">4</span>
+          ตั้งค่าไฟล์ & บันทึกลงบอร์ด DY-SV17F
+        </h2>
+
+        <!-- แถบคำนวณพื้นที่เมมโมรี 3.8 MB -->
+        <div class="p-4 rounded-2xl bg-gradient-to-r from-sky-50/80 to-pink-50/70 border border-sky-100 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <span class="font-medium text-slate-700">ขนาดไฟล์โดยประมาณ (เทียบเมม 3.8 MB ของ DY-SV17F)</span>
+            <span id="sizeEstimateText" class="font-bold text-emerald-600">0 KB / 3,800 KB (0%)</span>
+          </div>
+          <div class="w-full h-3.5 bg-white rounded-full overflow-hidden border border-slate-200/70">
+            <div id="sizeProgressBar" class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+          <p id="sizeWarningText" class="text-xs text-slate-500">
+            💡 พื้นที่กำลังดีเลย! ใส่ลงบอร์ดได้สบายๆ
+          </p>
+        </div>
+
+        <!-- กริดตั้งค่าการ Export -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <!-- รูปแบบไฟล์ -->
+          <div class="space-y-1.5">
+            <label for="formatSelect" class="text-xs font-medium text-slate-500">รูปแบบไฟล์ (Format)</label>
+            <select id="formatSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400">
+              <option value="mp3" selected>MP3 (แนะนำ • ประหยัดพื้นที่)</option>
+              <option value="wav">WAV 16-bit (เสียงใส • ไฟล์ใหญ่)</option>
+            </select>
+          </div>
+
+          <!-- ระบบเสียง -->
+          <div class="space-y-1.5">
+            <label for="channelSelect" class="text-xs font-medium text-slate-500">ระบบเสียง (Channels)</label>
+            <select id="channelSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400">
+              <option value="1" selected>Mono (แนะนำสำหรับลำโพง 5W)</option>
+              <option value="2">Stereo (2 ช่องเสียง)</option>
+            </select>
+          </div>
+
+          <!-- Bitrate (แสดงเฉพาะ MP3) -->
+          <div id="bitrateGroup" class="space-y-1.5">
+            <label for="bitrateSelect" class="text-xs font-medium text-slate-500">ความละเอียด MP3 (Bitrate)</label>
+            <select id="bitrateSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400">
+              <option value="64">64 kbps (เล็กมาก)</option>
+              <option value="96">96 kbps (ประหยัด)</option>
+              <option value="128" selected>128 kbps (แนะนำ)</option>
+              <option value="192">192 kbps (คมชัดสูง)</option>
+            </select>
+          </div>
+
+          <!-- Sample Rate -->
+          <div class="space-y-1.5">
+            <label for="sampleRateSelect" class="text-xs font-medium text-slate-500">Sample Rate</label>
+            <select id="sampleRateSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400">
+              <option value="44100" selected>44.1 kHz (มาตรฐาน)</option>
+              <option value="22050">22.05 kHz (ประหยัดพื้นที่ WAV)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- ชื่อไฟล์อัตโนมัติสำหรับ DY-SV17F -->
+        <div class="p-4 rounded-2xl bg-pink-50/40 border border-pink-100/80 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-6 space-y-1.5">
+            <label for="slotSelect" class="text-xs font-medium text-slate-600">เลือกช่องเสียงของบอร์ด (ตั้งชื่อไฟล์ให้อัตโนมัติ)</label>
+            <select id="slotSelect" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pink-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400">
+              <option value="00001" selected>ช่องที่ 1 → 00001 (ค่าเริ่มต้น)</option>
+              <option value="00002">ช่องที่ 2 → 00002</option>
+              <option value="00003">ช่องที่ 3 → 00003</option>
+              <option value="00004">ช่องที่ 4 → 00004</option>
+              <option value="00005">ช่องที่ 5 → 00005</option>
+              <option value="00006">ช่องที่ 6 → 00006</option>
+              <option value="00007">ช่องที่ 7 → 00007</option>
+              <option value="00008">ช่องที่ 8 → 00008</option>
+              <option value="custom">กำหนดชื่อไฟล์เอง...</option>
+            </select>
+          </div>
+
+          <div id="customNameWrapper" class="hidden sm:col-span-6 space-y-1.5">
+            <label for="customNameInput" class="text-xs font-medium text-slate-600">ชื่อไฟล์ที่ต้องการ (ไม่ต้องใส่นามสกุล)</label>
+            <input id="customNameInput" type="text" placeholder="เช่น 00001 หรือ my_sound" value="00001" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pink-200 text-sm font-medium text-slate-700 focus:outline-none focus:border-pink-400" />
+          </div>
+
+          <div id="finalFileNamePreview" class="sm:col-span-6 text-xs sm:text-sm text-slate-600 bg-white/80 px-4 py-2.5 rounded-2xl border border-pink-100 flex items-center justify-between">
+            <span>ชื่อไฟล์ที่จะได้:</span>
+            <strong id="outputFileNameLabel" class="text-pink-600 font-semibold">00001.mp3</strong>
+          </div>
+        </div>
+
+        <!-- ปุ่ม Export หลัก -->
+        <button id="exportBtn" type="button" class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-pink-400 via-rose-400 to-sky-400 hover:brightness-105 text-white font-bold text-base sm:text-lg shadow-soft active:scale-[0.99] transition flex items-center justify-center gap-2.5">
+          <span id="exportBtnIcon">💾</span>
+          <span id="exportBtnText">บันทึกไฟล์เสียง (Export)</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- 5. คู่มือสั้นๆ 3 ขั้นตอนท้ายหน้าเว็บ -->
+    <section class="bg-white/85 backdrop-blur-md rounded-3xl p-5 sm:p-6 shadow-card border border-white">
+      <h2 class="text-base sm:text-lg font-semibold text-slate-700 mb-4 flex items-center gap-2">
+        <span>📖</span>
+        <span>วิธีเอาไฟล์เสียงลงบอร์ดง่ายๆ ใน 3 ขั้นตอน</span>
+      </h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="p-4 rounded-2xl bg-pink-50/60 border border-pink-100 space-y-1.5">
+          <div class="w-8 h-8 rounded-full bg-white text-pink-500 font-bold flex items-center justify-center shadow-sm text-sm">1</div>
+          <h3 class="font-semibold text-slate-700 text-sm">เสียบสาย USB เข้าคอม</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            ใช้สาย Micro-USB / USB-C แบบส่งข้อมูลได้ เสียบเข้าคอมพิวเตอร์ จะมีไดรฟ์ใหม่ (ขนาด ~4 MB) เด้งขึ้นมาเหมือนแฟลชไดรฟ์
+          </p>
+        </div>
+        <div class="p-4 rounded-2xl bg-sky-50/60 border border-sky-100 space-y-1.5">
+          <div class="w-8 h-8 rounded-full bg-white text-sky-500 font-bold flex items-center justify-center shadow-sm text-sm">2</div>
+          <h3 class="font-semibold text-slate-700 text-sm">ลากไฟล์ <code class="bg-white px-1.5 py-0.5 rounded text-pink-600">00001.mp3</code> ลงไดรฟ์</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            ลบไฟล์เก่าในไดรฟ์ออก (ถ้ามี) แล้วลากไฟล์ที่ Export จากเว็บนี้วางลงไปได้เลย ชื่อไฟล์ต้องเป็นตัวเลข 5 หลัก
+          </p>
+        </div>
+        <div class="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 space-y-1.5">
+          <div class="w-8 h-8 rounded-full bg-white text-emerald-500 font-bold flex items-center justify-center shadow-sm text-sm">3</div>
+          <h3 class="font-semibold text-slate-700 text-sm">ถอดสายแล้วลองแตะฟังได้เลย!</h3>
+          <p class="text-xs text-slate-500 leading-relaxed">
+            กด Eject หรือดึงสาย USB ออกอย่างปลอดภัย แล้วลองแตะที่ตัวเคสเพื่อฟังเสียงใหม่ได้เลย 🎶
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-400 pb-6">
+      ทำด้วยใจสำหรับ ตังตัง ♥ NPC • ประมวลผลทั้งหมดในเครื่องของคุณ 100% ไม่มีการอัปโหลดไฟล์ขึ้นเซิร์ฟเวอร์
+    </footer>
+  </div>
+
+  <script>
+    /* =========================================================================
+       ตังตัง ♥ NPC — Sound Studio
+       ระบบตัดต่อ ปรับความดัง Auto-Normalize และ Export MP3/WAV สำหรับ DY-SV17F
+       ========================================================================= */
+
+    // ---------- สถานะหลักของแอป (Application State) ----------
+    const state = {
+      audioCtx: null,            // Web Audio API Context สำหรับเล่น Preview
+      audioBuffer: null,         // ข้อมูลเสียงต้นฉบับที่ Decode แล้ว
+      peaks: [],                 // ค่า Peak ของคลื่นเสียงสำหรับวาด Canvas
+      fileName: '',              // ชื่อไฟล์ต้นฉบับ
+      startTime: 0,              // เวลาเริ่มตัด (วินาที)
+      endTime: 0,                // เวลาจบตัด (วินาที)
+      volumePercent: 100,        // ความดัง 0 - 300%
+      isPlaying: false,          // กำลังเล่น Preview อยู่หรือไม่
+      playSource: null,          // AudioBufferSourceNode ปัจจุบัน
+      playGainNode: null,        // GainNode ปัจจุบัน (ปรับดังสดๆ ตอนเล่นได้)
+      playStartCtxTime: 0,       // เวลาของ AudioContext ตอนกดเล่น
+      playStartOffset: 0,        // ตำแหน่งเริ่มเล่นในไฟล์
+      playheadTime: 0,           // ตำแหน่งเส้น Playhead ปัจจุบัน
+      isPaused: false,           // พักชั่วคราวอยู่หรือไม่
+      animFrameId: null,         // requestAnimationFrame ID
+      draggingHandle: null,      // 'start' | 'end' | 'seek' | null
+    };
+
+    const DY_SV17F_USABLE_KB = 3800; // พื้นที่ใช้งานจริงประมาณ 3.8 MB
+
+    // ---------- อ้างอิง DOM Elements ----------
+    const dom = {
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      loadingOverlay: document.getElementById('loadingOverlay'),
+      fileBadge: document.getElementById('fileBadge'),
+      fileInfoBar: document.getElementById('fileInfoBar'),
+      fileNameDisplay: document.getElementById('fileNameDisplay'),
+      origDurationDisplay: document.getElementById('origDurationDisplay'),
+      origMetaDisplay: document.getElementById('origMetaDisplay'),
+      editorSection: document.getElementById('editorSection'),
+
+      waveformContainer: document.getElementById('waveformContainer'),
+      waveformCanvas: document.getElementById('waveformCanvas'),
+      playStatusDot: document.getElementById('playStatusDot'),
+      currentTimeDisplay: document.getElementById('currentTimeDisplay'),
+      totalTimeDisplay: document.getElementById('totalTimeDisplay'),
+      selectedDurationDisplay: document.getElementById('selectedDurationDisplay'),
+      playPauseBtn: document.getElementById('playPauseBtn'),
+      stopBtn: document.getElementById('stopBtn'),
+      playIcon: document.getElementById('playIcon'),
+      playLabel: document.getElementById('playLabel'),
+      resetTrimBtn: document.getElementById('resetTrimBtn'),
+      snapStartBtn: document.getElementById('snapStartBtn'),
+      snapEndBtn: document.getElementById('snapEndBtn'),
+      startTimeInput: document.getElementById('startTimeInput'),
+      endTimeInput: document.getElementById('endTimeInput'),
+
+      volumeSlider: document.getElementById('volumeSlider'),
+      volumePercentDisplay: document.getElementById('volumePercentDisplay'),
+      volumeDbDisplay: document.getElementById('volumeDbDisplay'),
+      autoNormalizeBtn: document.getElementById('autoNormalizeBtn'),
+      fadeToggle: document.getElementById('fadeToggle'),
+
+      sizeEstimateText: document.getElementById('sizeEstimateText'),
+      sizeProgressBar: document.getElementById('sizeProgressBar'),
+      sizeWarningText: document.getElementById('sizeWarningText'),
+      formatSelect: document.getElementById('formatSelect'),
+      channelSelect: document.getElementById('channelSelect'),
+      bitrateGroup: document.getElementById('bitrateGroup'),
+      bitrateSelect: document.getElementById('bitrateSelect'),
+      sampleRateSelect: document.getElementById('sampleRateSelect'),
+      slotSelect: document.getElementById('slotSelect'),
+      customNameWrapper: document.getElementById('customNameWrapper'),
+      customNameInput: document.getElementById('customNameInput'),
+      outputFileNameLabel: document.getElementById('outputFileNameLabel'),
+      exportBtn: document.getElementById('exportBtn'),
+      exportBtnIcon: document.getElementById('exportBtnIcon'),
+      exportBtnText: document.getElementById('exportBtnText'),
+      toastContainer: document.getElementById('toastContainer'),
+    };
+
+    // ---------- ระบบแจ้งเตือน Toast (ไม่ใช้ alert()) ----------
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-white border-sky-200 text-slate-700',
+        success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        warning: 'bg-amber-50 border-amber-200 text-amber-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-700',
+      };
+      const icons = { info: '💬', success: '✅', warning: '⚠️', error: '❌' };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-lg text-xs sm:text-sm transition-all duration-300 translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span class="text-base leading-none">${icons[type] || '💬'}</span><span class="leading-snug">${message}</span>`;
+
+      dom.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3600);
+    }
+
+    // ---------- สร้าง AudioContext เมื่อจำเป็น ----------
+    function ensureAudioContext() {
+      if (!state.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        state.audioCtx = new AudioContextClass();
+      }
+      if (state.audioCtx.state === 'suspended') {
+        state.audioCtx.resume();
+      }
+      return state.audioCtx;
+    }
+
+    // ---------- สร้างเส้นโค้ง Soft-clipping สำหรับ WaveShaperNode ----------
+    function makeSoftClipCurve(amount = 1.0) {
+      const nSamples = 44100;
+      const curve = new Float32Array(nSamples);
+      for (let i = 0; i < nSamples; i++) {
+        const x = (i * 2) / nSamples - 1;
+        // ใช้ฟังก์ชัน tanh ให้เสียงนุ่ม ไม่แตกแข็งแบบ Hard Clipping
+        curve[i] = Math.tanh(x * amount) / Math.tanh(amount);
+      }
+      return curve;
+    }
+
+    // ---------- 1. การนำเข้าและแกะเสียงจากไฟล์ (Import Audio & Video) ----------
+    async function handleFileSelect(file) {
+      if (!file) return;
+      stopPlayback();
+      dom.loadingOverlay.classList.remove('hidden');
+
+      try {
+        const ctx = ensureAudioContext();
+        const arrayBuffer = await file.arrayBuffer();
+        const decodedBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+        state.audioBuffer = decodedBuffer;
+        state.fileName = file.name;
+        state.startTime = 0;
+        state.endTime = decodedBuffer.duration;
+        state.playheadTime = 0;
+        state.volumePercent = 100;
+
+        // คำนวณ Peak สำหรับวาด Waveform (800 แท่งกำลังคมสวย)
+        computeWaveformPeaks(decodedBuffer, 800);
+
+        // อัปเดต UI ข้อมูลไฟล์
+        dom.fileNameDisplay.textContent = file.name;
+        dom.origDurationDisplay.textContent = `${decodedBuffer.duration.toFixed(2)} วิ`;
+        dom.totalTimeDisplay.textContent = decodedBuffer.duration.toFixed(2);
+        dom.origMetaDisplay.textContent = `${(decodedBuffer.sampleRate / 1000).toFixed(1)} kHz • ${decodedBuffer.numberOfChannels === 1 ? 'Mono' : 'Stereo'}`;
+        dom.fileBadge.textContent = 'พร้อมตัดต่อแล้ว ✨';
+        dom.fileBadge.classList.remove('hidden');
+        dom.fileInfoBar.classList.remove('hidden');
+        dom.editorSection.classList.remove('hidden');
+
+        // รีเซ็ตค่าคอนโทรล
+        dom.volumeSlider.value = 100;
+        updateVolumeUI();
+        syncTrimInputs();
+        updateTimeDisplay();
+        updateSizeEstimate();
+        updateOutputFileName();
+
+        // ปรับขนาด Canvas และวาดคลื่นเสียง
+        resizeCanvas();
+        showToast('นำเข้าไฟล์สำเร็จ! ลากแถบสีชมพูเพื่อเลือกท่อนที่ต้องการได้เลย', 'success');
+      } catch (err) {
+        console.error('Decode audio error:', err);
+        showToast('ไม่สามารถแกะเสียงจากไฟล์นี้ได้ ลองใช้ไฟล์ MP3, WAV หรือ MP4 มาตรฐานนะครับ', 'error');
+      } finally {
+        dom.loadingOverlay.classList.add('hidden');
+      }
+    }
+
+    // คำนวณค่า Peak จาก AudioBuffer
+    function computeWaveformPeaks(buffer, numBars) {
+      const length = buffer.length;
+      const channels = buffer.numberOfChannels;
+      const blockSize = Math.max(1, Math.floor(length / numBars));
+      const peaks = new Float32Array(numBars);
+
+      // ดึงข้อมูลทุกแชนเนลมาเฉลี่ยรวมเป็น Mono เพื่อวาดกราฟ
+      const channelData = [];
+      for (let c = 0; c < channels; c++) {
+        channelData.push(buffer.getChannelData(c));
+      }
+
+      for (let i = 0; i < numBars; i++) {
+        const start = i * blockSize;
+        const end = Math.min(start + blockSize, length);
+        let maxVal = 0;
+        // สุ่มข้ามตัวอย่างเล็กน้อยถ้าไฟล์ยาวมากเพื่อให้คำนวณไว
+        const step = Math.max(1, Math.floor((end - start) / 100));
+        for (let j = start; j < end; j += step) {
+          let sum = 0;
+          for (let c = 0; c < channels; c++) {
+            sum += Math.abs(channelData[c][j]);
+          }
+          const avg = sum / channels;
+          if (avg > maxVal) maxVal = avg;
+        }
+        peaks[i] = maxVal;
+      }
+      state.peaks = peaks;
+    }
+
+    // ---------- 2. วาดกราฟคลื่นเสียงบน Canvas (Responsive & Retina) ----------
+    function resizeCanvas() {
+      if (!state.audioBuffer) return;
+      const rect = dom.waveformContainer.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      dom.waveformCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      dom.waveformCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      drawWaveform();
+    }
+
+    function drawWaveform() {
+      if (!state.audioBuffer || !state.peaks.length) return;
+      const canvas = dom.waveformCanvas;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.width / dpr;
+      const h = canvas.height / dpr;
+
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const duration = state.audioBuffer.duration;
+      const startX = (state.startTime / duration) * w;
+      const endX = (state.endTime / duration) * w;
+
+      // พื้นหลังไฮไลต์ช่วงที่เลือก
+      ctx.fillStyle = 'rgba(255, 228, 238, 0.55)';
+      ctx.fillRect(startX, 0, Math.max(0, endX - startX), h);
+
+      // เส้นกึ่งกลาง
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, h / 2);
+      ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // วาดแท่งคลื่นเสียง
+      const numBars = state.peaks.length;
+      const barWidth = w / numBars;
+      const gainPreview = Math.min(2.2, state.volumePercent / 100); // ขยายกราฟให้เห็นความดังคร่าวๆ
+
+      for (let i = 0; i < numBars; i++) {
+        const x = i * barWidth;
+        const barCenter = x + barWidth / 2;
+        const inSelection = barCenter >= startX && barCenter <= endX;
+
+        const peak = Math.min(1, state.peaks[i] * gainPreview);
+        const barH = Math.max(3, peak * (h * 0.82));
+        const y = (h - barH) / 2;
+
+        ctx.fillStyle = inSelection ? '#FF7BAC' : '#CBD5E1';
+        ctx.fillRect(x, y, Math.max(1, barWidth - 0.6), barH);
+      }
+
+      // ฉากกั้นมืดเบาๆ นอกช่วงที่ตัด
+      ctx.fillStyle = 'rgba(241, 245, 249, 0.45)';
+      ctx.fillRect(0, 0, startX, h);
+      ctx.fillRect(endX, 0, w - endX, h);
+
+      // วาดเส้น Playhead ตลอดเวลา (ทั้งตอนกำลังเล่นและตอน Pause เพื่อให้ลากจุดตัดมาชิดได้)
+      const clampedPlay = Math.max(0, Math.min(duration, state.playheadTime));
+      const playX = (clampedPlay / duration) * w;
+      ctx.strokeStyle = state.isPlaying ? '#0EA5E9' : '#38BDF8';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(playX, 0);
+      ctx.lineTo(playX, h);
+      ctx.stroke();
+
+      // ป้ายเวลาเล็กๆ บนหัวเส้น Playhead
+      const timeTag = `${clampedPlay.toFixed(1)}s`;
+      ctx.font = '600 11px Prompt, sans-serif';
+      const tagW = ctx.measureText(timeTag).width + 12;
+      const tagX = Math.max(2, Math.min(w - tagW - 2, playX - tagW / 2));
+      ctx.fillStyle = state.isPlaying ? '#0284C7' : '#0EA5E9';
+      ctx.beginPath();
+      ctx.roundRect(tagX, 4, tagW, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(timeTag, tagX + tagW / 2, 13.5);
+
+      // วาด Handle ซ้าย (Start) และขวา (End)
+      drawHandle(ctx, startX, h, '#EC4899', 'L');
+      drawHandle(ctx, endX, h, '#0284C7', 'R');
+
+      ctx.restore();
+    }
+
+    function drawHandle(ctx, x, h, color, side) {
+      // เส้นแนวตั้ง
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+
+      // ปุ่มจับด้านบน
+      const pillW = 18;
+      const pillH = 26;
+      const px = side === 'L' ? Math.max(0, x - pillW / 2) : Math.min(ctx.canvas.width / (window.devicePixelRatio || 1) - pillW, x - pillW / 2);
+      const py = (h - pillH) / 2;
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.roundRect(px, py, pillW, pillH, 9);
+      ctx.fill();
+
+      // ขีดจับ 2 เส้นสีขาวตรงกลางปุ่ม
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px + 6.5, py + 7);
+      ctx.lineTo(px + 6.5, py + pillH - 7);
+      ctx.moveTo(px + 11.5, py + 7);
+      ctx.lineTo(px + 11.5, py + pillH - 7);
+      ctx.stroke();
+    }
+
+    // ---------- จัดการการลาก Handle (Mouse & Touch) ----------
+    function getPointerTime(clientX) {
+      const rect = dom.waveformContainer.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      return ratio * state.audioBuffer.duration;
+    }
+
+    function startDrag(clientX) {
+      if (!state.audioBuffer) return;
+      const rect = dom.waveformContainer.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const duration = state.audioBuffer.duration;
+      const startX = (state.startTime / duration) * rect.width;
+      const endX = (state.endTime / duration) * rect.width;
+
+      const distStart = Math.abs(x - startX);
+      const distEnd = Math.abs(x - endX);
+      const handleHitZone = 22; // ระยะจับปุ่ม Handle (px)
+
+      if (distStart <= handleHitZone && distStart <= distEnd) {
+        state.draggingHandle = 'start';
+      } else if (distEnd <= handleHitZone) {
+        state.draggingHandle = 'end';
+      } else {
+        // ถ้าคลิกพื้นที่ว่างบนกราฟ = ย้ายเส้น Playhead ไปตำแหน่งนั้น
+        state.draggingHandle = 'seek';
+        if (state.isPlaying) pausePlayback();
+      }
+      moveDrag(clientX);
+    }
+
+    function moveDrag(clientX) {
+      if (!state.draggingHandle || !state.audioBuffer) return;
+      const rect = dom.waveformContainer.getBoundingClientRect();
+      const duration = state.audioBuffer.duration;
+      let t = getPointerTime(clientX);
+      const minGap = 0.1; // ความยาวขั้นต่ำ 0.1 วินาที
+
+      // แรงดูด (Magnetic Snap) ให้ลากจุดตัดมาชิดเส้น Pause ได้เป๊ะๆ
+      const snapThresholdSec = (10 / rect.width) * duration;
+
+      if (state.draggingHandle === 'seek') {
+        state.playheadTime = Math.max(0, Math.min(duration, t));
+        updateTimeDisplay();
+        drawWaveform();
+        return;
+      }
+
+      if (Math.abs(t - state.playheadTime) <= snapThresholdSec) {
+        t = state.playheadTime;
+      }
+
+      if (state.draggingHandle === 'start') {
+        state.startTime = Math.max(0, Math.min(t, state.endTime - minGap));
+      } else if (state.draggingHandle === 'end') {
+        state.endTime = Math.min(duration, Math.max(t, state.startTime + minGap));
+      }
+      syncTrimInputs();
+      updateSizeEstimate();
+      drawWaveform();
+    }
+
+    function endDrag() {
+      if (state.draggingHandle) {
+        const wasHandle = state.draggingHandle !== 'seek';
+        state.draggingHandle = null;
+        if (wasHandle && state.isPlaying) {
+          pausePlayback();
+        }
+      }
+    }
+
+    // อัปเดตตัวเลขเวลาที่กำลังเล่น/พักอยู่
+    function updateTimeDisplay() {
+      dom.currentTimeDisplay.textContent = state.playheadTime.toFixed(2);
+      if (state.audioBuffer) {
+        dom.totalTimeDisplay.textContent = state.audioBuffer.duration.toFixed(2);
+      }
+    }
+
+    // ซิงค์ค่าเวลาลงช่อง Input และป้ายแสดงความยาว
+    function syncTrimInputs() {
+      dom.startTimeInput.value = state.startTime.toFixed(2);
+      dom.endTimeInput.value = state.endTime.toFixed(2);
+      const selDur = Math.max(0, state.endTime - state.startTime);
+      dom.selectedDurationDisplay.textContent = selDur.toFixed(2);
+    }
+
+    // ---------- เล่น / พักชั่วคราว (Pause) / หยุด (Stop) ----------
+    function startPlayback() {
+      if (!state.audioBuffer) return;
+
+      // ปิด source เก่าถ้ามี โดยไม่รีเซ็ตตำแหน่ง playhead
+      cleanupAudioSource();
+
+      const ctx = ensureAudioContext();
+      // ถ้าเส้น Playhead อยู่นอกช่วงที่เลือก หรือจบช่วงแล้ว ให้เริ่มจากจุด Start
+      let offset = state.playheadTime;
+      if (offset < state.startTime || offset >= state.endTime - 0.05) {
+        offset = state.startTime;
+      }
+
+      const remainingDuration = Math.max(0.05, state.endTime - offset);
+      const totalSelectedDuration = Math.max(0.05, state.endTime - state.startTime);
+
+      const source = ctx.createBufferSource();
+      source.buffer = state.audioBuffer;
+
+      const gainNode = ctx.createGain();
+      const baseGain = state.volumePercent / 100;
+      const now = ctx.currentTime;
+
+      // ใส่ Fade In / Fade Out ตอน Preview ถ้าเริ่มจากจุดต้นและเปิดไว้
+      if (dom.fadeToggle.checked && totalSelectedDuration > 0.6 && Math.abs(offset - state.startTime) < 0.05) {
+        const fadeTime = 0.3;
+        gainNode.gain.setValueAtTime(0.001, now);
+        gainNode.gain.linearRampToValueAtTime(baseGain, now + fadeTime);
+        gainNode.gain.setValueAtTime(baseGain, now + remainingDuration - fadeTime);
+        gainNode.gain.linearRampToValueAtTime(0.001, now + remainingDuration);
+      } else {
+        gainNode.gain.setValueAtTime(baseGain, now);
+      }
+
+      // Soft-clipping + Compressor กันเสียงแตก
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = makeSoftClipCurve(1.1);
+      shaper.oversample = '2x';
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-2, now);
+      compressor.knee.setValueAtTime(6, now);
+      compressor.ratio.setValueAtTime(12, now);
+      compressor.attack.setValueAtTime(0.003, now);
+      compressor.release.setValueAtTime(0.1, now);
+
+      source.connect(gainNode);
+      gainNode.connect(shaper);
+      shaper.connect(compressor);
+      compressor.connect(ctx.destination);
+
+      source.start(now, offset, remainingDuration);
+
+      state.playSource = source;
+      state.playGainNode = gainNode;
+      state.playStartCtxTime = now;
+      state.playStartOffset = offset;
+      state.playheadTime = offset;
+      state.isPlaying = true;
+      state.isPaused = false;
+      updatePlayButtonUI();
+
+      source.onended = () => {
+        if (state.playSource === source) {
+          stopPlayback();
+        }
+      };
+
+      // อัปเดตเส้น Playhead และตัวเลขเวลาแบบเรียลไทม์
+      function tick() {
+        if (!state.isPlaying) return;
+        const elapsed = ctx.currentTime - state.playStartCtxTime;
+        state.playheadTime = Math.min(state.endTime, state.playStartOffset + elapsed);
+        updateTimeDisplay();
+        drawWaveform();
+        if (state.playheadTime < state.endTime) {
+          state.animFrameId = requestAnimationFrame(tick);
+        }
+      }
+      state.animFrameId = requestAnimationFrame(tick);
+    }
+
+    function cleanupAudioSource() {
+      if (state.animFrameId) {
+        cancelAnimationFrame(state.animFrameId);
+        state.animFrameId = null;
+      }
+      if (state.playSource) {
+        try {
+          state.playSource.onended = null;
+          state.playSource.stop();
+          state.playSource.disconnect();
+        } catch (e) {}
+        state.playSource = null;
+      }
+      state.playGainNode = null;
+    }
+
+    // พักชั่วคราว (ค้างเส้น Playhead ไว้ตำแหน่งปัจจุบัน)
+    function pausePlayback() {
+      if (!state.isPlaying) return;
+      if (state.audioCtx) {
+        const elapsed = state.audioCtx.currentTime - state.playStartCtxTime;
+        state.playheadTime = Math.min(state.endTime, state.playStartOffset + elapsed);
+      }
+      cleanupAudioSource();
+      state.isPlaying = false;
+      state.isPaused = true;
+      updateTimeDisplay();
+      updatePlayButtonUI();
+      drawWaveform();
+    }
+
+    // หยุดเล่นและกลับไปจุดเริ่ม
+    function stopPlayback() {
+      cleanupAudioSource();
+      state.isPlaying = false;
+      state.isPaused = false;
+      state.playheadTime = state.startTime;
+      updateTimeDisplay();
+      updatePlayButtonUI();
+      drawWaveform();
+    }
+
+    function updatePlayButtonUI() {
+      if (state.isPlaying) {
+        dom.playIcon.textContent = '⏸';
+        dom.playLabel.textContent = 'พัก (Pause)';
+        dom.playStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+      } else if (state.isPaused) {
+        dom.playIcon.textContent = '▶';
+        dom.playLabel.textContent = 'เล่นต่อ';
+        dom.playStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      } else {
+        dom.playIcon.textContent = '▶';
+        dom.playLabel.textContent = 'เล่น';
+        dom.playStatusDot.className = 'w-2 h-2 rounded-full bg-slate-300';
+      }
+    }
+
+    // ---------- 3. ปรับความดัง & Auto-Normalize ----------
+    function updateVolumeUI() {
+      const pct = Number(dom.volumeSlider.value);
+      state.volumePercent = pct;
+      dom.volumePercentDisplay.textContent = `${pct}%`;
+
+      if (pct === 0) {
+        dom.volumeDbDisplay.textContent = '-∞ dB';
+      } else {
+        const db = 20 * Math.log10(pct / 100);
+        dom.volumeDbDisplay.textContent = `${db >= 0 ? '+' : ''}${db.toFixed(1)} dB`;
+      }
+
+      // อัปเดตเสียงสดๆ ถ้ากำลังเล่น Preview อยู่
+      if (state.isPlaying && state.playGainNode && state.audioCtx) {
+        state.playGainNode.gain.setTargetAtTime(pct / 100, state.audioCtx.currentTime, 0.02);
+      }
+      drawWaveform();
+    }
+
+    function applyAutoNormalize() {
+      if (!state.audioBuffer) return;
+      const sr = state.audioBuffer.sampleRate;
+      const startSample = Math.floor(state.startTime * sr);
+      const endSample = Math.min(state.audioBuffer.length, Math.floor(state.endTime * sr));
+
+      let maxPeak = 0;
+      for (let c = 0; c < state.audioBuffer.numberOfChannels; c++) {
+        const data = state.audioBuffer.getChannelData(c);
+        for (let i = startSample; i < endSample; i++) {
+          const abs = Math.abs(data[i]);
+          if (abs > maxPeak) maxPeak = abs;
+        }
+      }
+
+      if (maxPeak < 0.0001) {
+        showToast('ท่อนที่เลือกเงียบมาก ไม่สามารถปรับเสียงอัตโนมัติได้ครับ', 'warning');
+        return;
+      }
+
+      // เป้าหมาย Peak อยู่ที่ -1 dB (ประมาณ 0.891) เพื่อความดังเต็มที่แต่ไม่แตก
+      const targetPeak = 0.891;
+      const idealGain = targetPeak / maxPeak;
+      const idealPercent = Math.max(10, Math.min(300, Math.round(idealGain * 100)));
+
+      dom.volumeSlider.value = idealPercent;
+      updateVolumeUI();
+      showToast(`ปรับความดังอัตโนมัติเป็น ${idealPercent}% (Peak ~ -1 dB) เรียบร้อยแล้ว ✨`, 'success');
+    }
+
+    // ---------- 4. คำนวณพื้นที่ DY-SV17F และชื่อไฟล์ ----------
+    function updateSizeEstimate() {
+      if (!state.audioBuffer) return;
+      const duration = Math.max(0, state.endTime - state.startTime);
+      const format = dom.formatSelect.value;
+      const channels = Number(dom.channelSelect.value);
+      const sampleRate = Number(dom.sampleRateSelect.value);
+      const bitrate = Number(dom.bitrateSelect.value);
+
+      let estKB = 0;
+      if (format === 'mp3') {
+        // ขนาดไฟล์ MP3 (KB) ≈ (bitrate kbps * duration) / 8
+        estKB = (bitrate * duration) / 8;
+      } else {
+        // ขนาดไฟล์ WAV 16-bit (KB) ≈ (sampleRate * channels * 2 bytes * duration) / 1024
+        estKB = (sampleRate * channels * 2 * duration) / 1024;
+      }
+
+      const percent = (estKB / DY_SV17F_USABLE_KB) * 100;
+      const displaySize = estKB >= 1024 ? `${(estKB / 1024).toFixed(2)} MB` : `${Math.round(estKB)} KB`;
+
+      dom.sizeEstimateText.textContent = `${displaySize} / 3.80 MB (${Math.min(999, Math.round(percent))}%)`;
+      dom.sizeProgressBar.style.width = `${Math.min(100, percent)}%`;
+
+      // เปลี่ยนสีตามระดับการใช้งานพื้นที่
+      dom.sizeProgressBar.classList.remove('bg-emerald-400', 'bg-amber-400', 'bg-rose-500');
+      dom.sizeEstimateText.classList.remove('text-emerald-600', 'text-amber-600', 'text-rose-600');
+
+      if (percent > 100) {
+        dom.sizeProgressBar.classList.add('bg-rose-500');
+        dom.sizeEstimateText.classList.add('text-rose-600');
+        dom.sizeWarningText.textContent = '🚨 ไฟล์ใหญ่เกินพื้นที่ 3.8 MB ของบอร์ดแล้ว! แนะนำเปลี่ยนเป็น MP3, Mono หรือตัดให้สั้นลงนะ';
+      } else if (percent > 70) {
+        dom.sizeProgressBar.classList.add('bg-amber-400');
+        dom.sizeEstimateText.classList.add('text-amber-600');
+        dom.sizeWarningText.textContent = '⚠️ ใกล้เต็มความจุบอร์ดแล้ว ถ้าจะใส่หลายเพลงแนะนำลด Bitrate หรือตัดสั้นลงอีกนิด';
+      } else {
+        dom.sizeProgressBar.classList.add('bg-emerald-400');
+        dom.sizeEstimateText.classList.add('text-emerald-600');
+        dom.sizeWarningText.textContent = '💡 พื้นที่กำลังดีเลย! ใส่ลงบอร์ด DY-SV17F ได้สบายๆ';
+      }
+    }
+
+    function updateOutputFileName() {
+      const ext = dom.formatSelect.value;
+      let baseName = dom.slotSelect.value;
+      if (baseName === 'custom') {
+        const raw = (dom.customNameInput.value || '00001').trim().replace(/[\\/:*?"<>|]/g, '');
+        baseName = raw || '00001';
+      }
+      dom.outputFileNameLabel.textContent = `${baseName}.${ext}`;
+      return `${baseName}.${ext}`;
+    }
+
+    // ---------- 5. ประมวลผล OfflineAudioContext และ Export (MP3 / WAV) ----------
+    async function renderProcessedAudio(targetSampleRate, targetChannels) {
+      const duration = Math.max(0.05, state.endTime - state.startTime);
+      const frameCount = Math.ceil(duration * targetSampleRate);
+      const offlineCtx = new OfflineAudioContext(targetChannels, frameCount, targetSampleRate);
+
+      const source = offlineCtx.createBufferSource();
+      source.buffer = state.audioBuffer;
+
+      const gainNode = offlineCtx.createGain();
+      const baseGain = state.volumePercent / 100;
+
+      if (dom.fadeToggle.checked && duration > 0.6) {
+        const fadeTime = 0.3;
+        gainNode.gain.setValueAtTime(0.0001, 0);
+        gainNode.gain.linearRampToValueAtTime(baseGain, fadeTime);
+        gainNode.gain.setValueAtTime(baseGain, duration - fadeTime);
+        gainNode.gain.linearRampToValueAtTime(0.0001, duration);
+      } else {
+        gainNode.gain.setValueAtTime(baseGain, 0);
+      }
+
+      // Soft-clipping กันเสียงแตก
+      const shaper = offlineCtx.createWaveShaper();
+      shaper.curve = makeSoftClipCurve(1.1);
+      shaper.oversample = '2x';
+
+      const compressor = offlineCtx.createDynamicsCompressor();
+      compressor.threshold.setValueAtTime(-1.5, 0);
+      compressor.knee.setValueAtTime(6, 0);
+      compressor.ratio.setValueAtTime(12, 0);
+      compressor.attack.setValueAtTime(0.003, 0);
+      compressor.release.setValueAtTime(0.1, 0);
+
+      source.connect(gainNode);
+      gainNode.connect(shaper);
+      shaper.connect(compressor);
+      compressor.connect(offlineCtx.destination);
+
+      source.start(0, state.startTime, duration);
+      return await offlineCtx.startRendering();
+    }
+
+    // แปลง Float32 (-1..1) เป็น Int16 (-32768..32767)
+    function floatTo16BitPCM(float32Array) {
+      const int16 = new Int16Array(float32Array.length);
+      for (let i = 0; i < float32Array.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32Array[i]));
+        int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+      }
+      return int16;
+    }
+
+    // เข้ารหัส WAV 16-bit PCM ด้วย JavaScript ล้วน
+    function encodeWAV(audioBuffer) {
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const numFrames = audioBuffer.length;
+      const bytesPerSample = 2; // 16-bit
+      const blockAlign = numChannels * bytesPerSample;
+      const dataSize = numFrames * blockAlign;
+
+      const buffer = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buffer);
+
+      const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) {
+          view.setUint8(offset + i, str.charCodeAt(i));
+        }
+      };
+
+      writeString(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      writeString(8, 'WAVE');
+      writeString(12, 'fmt ');
+      view.setUint32(16, 16, true);          // Subchunk1Size (16 for PCM)
+      view.setUint16(20, 1, true);           // AudioFormat (1 = PCM)
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * blockAlign, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, 16, true);          // BitsPerSample
+      writeString(36, 'data');
+      view.setUint32(40, dataSize, true);
+
+      // เขียนข้อมูลเสียงแบบ Interleaved
+      const channels = [];
+      for (let c = 0; c < numChannels; c++) {
+        channels.push(audioBuffer.getChannelData(c));
+      }
+
+      let offset = 44;
+      for (let i = 0; i < numFrames; i++) {
+        for (let c = 0; c < numChannels; c++) {
+          const s = Math.max(-1, Math.min(1, channels[c][i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+          offset += 2;
+        }
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    // เข้ารหัส MP3 ผ่าน lamejs (แบ่ง Chunk เพื่อไม่ให้หน้าเว็บค้าง)
+    async function encodeMP3(audioBuffer, bitrate) {
+      if (typeof lamejs === 'undefined' || !lamejs.Mp3Encoder) {
+        throw new Error('LAMEJS_MISSING');
+      }
+
+      const numChannels = audioBuffer.numberOfChannels;
+      const sampleRate = audioBuffer.sampleRate;
+      const mp3encoder = new lamejs.Mp3Encoder(numChannels, sampleRate, bitrate);
+
+      const leftInt16 = floatTo16BitPCM(audioBuffer.getChannelData(0));
+      const rightInt16 = numChannels > 1 ? floatTo16BitPCM(audioBuffer.getChannelData(1)) : null;
+
+      const mp3Data = [];
+      const blockSize = 1152;
+      const total = leftInt16.length;
+
+      for (let i = 0; i < total; i += blockSize) {
+        const leftChunk = leftInt16.subarray(i, i + blockSize);
+        let mp3buf;
+        if (numChannels === 1) {
+          mp3buf = mp3encoder.encodeBuffer(leftChunk);
+        } else {
+          const rightChunk = rightInt16.subarray(i, i + blockSize);
+          mp3buf = mp3encoder.encodeBuffer(leftChunk, rightChunk);
+        }
+        if (mp3buf.length > 0) {
+          mp3Data.push(mp3buf);
+        }
+        // พักคืนรอบให้ UI ทุกๆ ~150 บล็อก
+        if (i % (blockSize * 150) === 0) {
+          await new Promise(r => setTimeout(r, 0));
+        }
+      }
+
+      const endBuf = mp3encoder.flush();
+      if (endBuf.length > 0) {
+        mp3Data.push(endBuf);
+      }
+
+      return new Blob(mp3Data, { type: 'audio/mp3' });
+    }
+
+    // สั่งดาวน์โหลดไฟล์
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 100);
+    }
+
+    async function handleExport() {
+      if (!state.audioBuffer) return;
+      stopPlayback();
+
+      const format = dom.formatSelect.value;
+      const channels = Number(dom.channelSelect.value);
+      const sampleRate = Number(dom.sampleRateSelect.value);
+      const bitrate = Number(dom.bitrateSelect.value);
+      const filename = updateOutputFileName();
+
+      dom.exportBtn.disabled = true;
+      dom.exportBtn.classList.add('opacity-75', 'cursor-wait');
+      dom.exportBtnIcon.textContent = '⏳';
+      dom.exportBtnText.textContent = format === 'mp3' ? 'กำลังเข้ารหัสไฟล์ MP3...' : 'กำลังสร้างไฟล์ WAV...';
+
+      try {
+        const renderedBuffer = await renderProcessedAudio(sampleRate, channels);
+        let blob;
+        if (format === 'mp3') {
+          blob = await encodeMP3(renderedBuffer, bitrate);
+        } else {
+          blob = encodeWAV(renderedBuffer);
+        }
+
+        triggerDownload(blob, filename);
+        showToast(`บันทึกไฟล์ ${filename} เรียบร้อยแล้ว! 🎉`, 'success');
+      } catch (err) {
+        console.error('Export error:', err);
+        if (err && err.message === 'LAMEJS_MISSING') {
+          showToast('โหลดตัวเข้ารหัส MP3 ไม่สำเร็จ ลองเช็กอินเทอร์เน็ตหรือเลือกเป็น WAV แทนนะครับ', 'error');
+        } else {
+          showToast('เกิดข้อผิดพลาดระหว่างสร้างไฟล์เสียง กรุณาลองใหม่อีกครั้ง', 'error');
+        }
+      } finally {
+        dom.exportBtn.disabled = false;
+        dom.exportBtn.classList.remove('opacity-75', 'cursor-wait');
+        dom.exportBtnIcon.textContent = '💾';
+        dom.exportBtnText.textContent = 'บันทึกไฟล์เสียง (Export)';
+      }
+    }
+
+    // ---------- 6. ผูก Event Listeners ----------
+    // Drag & Drop ไฟล์
+    dom.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dom.dropZone.classList.add('border-pink-400', 'bg-pink-50');
+    });
+    dom.dropZone.addEventListener('dragleave', () => {
+      dom.dropZone.classList.remove('border-pink-400', 'bg-pink-50');
+    });
+    dom.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dom.dropZone.classList.remove('border-pink-400', 'bg-pink-50');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFileSelect(e.dataTransfer.files[0]);
+      }
+    });
+    dom.fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleFileSelect(e.target.files[0]);
+      }
+    });
+
+    // Mouse & Touch บน Waveform Canvas
+    dom.waveformContainer.addEventListener('mousedown', (e) => startDrag(e.clientX));
+    window.addEventListener('mousemove', (e) => moveDrag(e.clientX));
+    window.addEventListener('mouseup', endDrag);
+
+    dom.waveformContainer.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        e.preventDefault();
+        startDrag(e.touches[0].clientX);
+      }
+    }, { passive: false });
+    window.addEventListener('touchmove', (e) => {
+      if (state.draggingHandle && e.touches.length > 0) {
+        moveDrag(e.touches[0].clientX);
+      }
+    }, { passive: true });
+    window.addEventListener('touchend', endDrag);
+
+    // ปุ่มเล่น/พัก, หยุด, รีเซ็ต และปุ่มตั้งจุดเริ่ม/จุดจบตรงที่ Pause
+    dom.playPauseBtn.addEventListener('click', () => {
+      if (state.isPlaying) pausePlayback();
+      else startPlayback();
+    });
+    dom.stopBtn.addEventListener('click', stopPlayback);
+    dom.resetTrimBtn.addEventListener('click', () => {
+      if (!state.audioBuffer) return;
+      stopPlayback();
+      state.startTime = 0;
+      state.endTime = state.audioBuffer.duration;
+      state.playheadTime = 0;
+      syncTrimInputs();
+      updateTimeDisplay();
+      updateSizeEstimate();
+      drawWaveform();
+    });
+
+    dom.snapStartBtn.addEventListener('click', () => {
+      if (!state.audioBuffer) return;
+      const t = Math.max(0, Math.min(state.playheadTime, state.endTime - 0.1));
+      state.startTime = t;
+      syncTrimInputs();
+      updateSizeEstimate();
+      drawWaveform();
+      showToast(`ตั้งจุดเริ่มที่ ${t.toFixed(2)} วินาทีแล้ว 📍`, 'info');
+    });
+
+    dom.snapEndBtn.addEventListener('click', () => {
+      if (!state.audioBuffer) return;
+      const t = Math.min(state.audioBuffer.duration, Math.max(state.playheadTime, state.startTime + 0.1));
+      state.endTime = t;
+      syncTrimInputs();
+      updateSizeEstimate();
+      drawWaveform();
+      showToast(`ตั้งจุดจบที่ ${t.toFixed(2)} วินาทีแล้ว 🏁`, 'info');
+    });
+
+    // ช่องพิมพ์เวลา Start / End
+    dom.startTimeInput.addEventListener('change', () => {
+      if (!state.audioBuffer) return;
+      const val = parseFloat(dom.startTimeInput.value) || 0;
+      state.startTime = Math.max(0, Math.min(val, state.endTime - 0.1));
+      syncTrimInputs();
+      updateSizeEstimate();
+      drawWaveform();
+    });
+    dom.endTimeInput.addEventListener('change', () => {
+      if (!state.audioBuffer) return;
+      const val = parseFloat(dom.endTimeInput.value) || state.audioBuffer.duration;
+      state.endTime = Math.min(state.audioBuffer.duration, Math.max(val, state.startTime + 0.1));
+      syncTrimInputs();
+      updateSizeEstimate();
+      drawWaveform();
+    });
+
+    // Volume & Normalize
+    dom.volumeSlider.addEventListener('input', updateVolumeUI);
+    dom.autoNormalizeBtn.addEventListener('click', applyAutoNormalize);
+
+    // Export Settings
+    dom.formatSelect.addEventListener('change', () => {
+      const isMp3 = dom.formatSelect.value === 'mp3';
+      dom.bitrateGroup.classList.toggle('hidden', !isMp3);
+      updateSizeEstimate();
+      updateOutputFileName();
+    });
+    dom.channelSelect.addEventListener('change', updateSizeEstimate);
+    dom.bitrateSelect.addEventListener('change', updateSizeEstimate);
+    dom.sampleRateSelect.addEventListener('change', updateSizeEstimate);
+
+    dom.slotSelect.addEventListener('change', () => {
+      const isCustom = dom.slotSelect.value === 'custom';
+      dom.customNameWrapper.classList.toggle('hidden', !isCustom);
+      updateOutputFileName();
+    });
+    dom.customNameInput.addEventListener('input', updateOutputFileName);
+    dom.exportBtn.addEventListener('click', handleExport);
+
+    // ปรับขนาด Canvas อัตโนมัติเมื่อหน้าจอเปลี่ยนขนาด
+    window.addEventListener('resize', resizeCanvas);
+  </script>
+</body>
+</html>
